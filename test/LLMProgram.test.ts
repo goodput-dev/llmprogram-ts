@@ -72,4 +72,16 @@ describe('LLMProgram', () => {
 
     await expect(program.call(SENTIMENT_INPUTS)).rejects.toThrow(/Output validation failed/);
   });
+
+  it('does not HTML-escape special characters when rendering the template', () => {
+    const program = new LLMProgram(SENTIMENT_YAML, {
+      api_key: 'test-key',
+      enable_cache: false,
+    });
+
+    const rendered = (program as any).renderTemplate({
+      text: 'I don\'t like <this> & "that"',
+    });
+    expect(rendered).toContain('I don\'t like <this> & "that"');
+  });
 });

@@ -182,6 +182,7 @@ export class LLMProgram {
   private tools: Array<any> = [];
   private local_cache: Map<string, { value: any; timestamp: number }> = new Map();
   private local_cache_ttl: number = 300; // 5 minutes
+  private compiledTemplate: HandlebarsTemplateDelegate;
 
   constructor(
     private program_path: string,
@@ -189,6 +190,7 @@ export class LLMProgram {
   ) {
     // Load config
     this.config = this.loadConfig();
+    this.compiledTemplate = Handlebars.compile(this.config.template, { noEscape: true });
     
     // Initialize OpenAI client
     this.client = new OpenAI({
@@ -229,8 +231,7 @@ export class LLMProgram {
   }
 
   private renderTemplate(context: any): string {
-    const template = Handlebars.compile(this.config.template);
-    return template(context);
+    return this.compiledTemplate(context);
   }
 
   private validateInput(inputData: any): void {
