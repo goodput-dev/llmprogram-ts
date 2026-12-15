@@ -118,6 +118,10 @@ llmprogram run program.yaml --input-json '{"text": "I love this product!"}'
 
 # Save output to a file
 llmprogram run program.yaml --inputs inputs.json --output result.json
+
+# Run without Redis caching and override provider endpoint/key
+llmprogram run program.yaml --no-cache --base-url https://api.openai.com/v1 --api-key "$OPENAI_API_KEY"
+llmprogram run program.yaml --redis-url redis://localhost:6379
 ```
 
 ### `generate-dataset`

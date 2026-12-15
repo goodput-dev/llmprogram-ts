@@ -33,6 +33,10 @@ program
   .option('-o, --output <path>', 'Path to output file (default: stdout)')
   .option('-s, --stream', 'Stream the response')
   .option('--input-json <json>', 'JSON string of inputs')
+  .option('--no-cache', 'Disable Redis and local caching')
+  .option('--redis-url <url>', 'Redis connection URL')
+  .option('--base-url <url>', 'OpenAI-compatible base URL')
+  .option('--api-key <key>', 'API key for the LLM provider')
   .action(async (programPath, options) => {
     try {
       let inputs: any = {};
@@ -48,7 +52,12 @@ program
         }
       }
       
-      const llmProgram = new LLMProgram(programPath);
+      const llmProgram = new LLMProgram(programPath, {
+        enable_cache: options.cache,
+        redis_url: options.redisUrl,
+        base_url: options.baseUrl,
+        api_key: options.apiKey,
+      });
       const result = await llmProgram.call(inputs);
       
       if (options.output) {

@@ -1,10 +1,15 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { OpenAI } from 'openai';
+import { createClient } from 'redis';
 import { LLMProgram, LLMProgramError, ValidationError } from '../src/LLMProgram';
 
 jest.mock('openai', () => ({
   OpenAI: jest.fn(),
+}));
+
+jest.mock('redis', () => ({
+  createClient: jest.fn(),
 }));
 
 const SENTIMENT_YAML = path.resolve(__dirname, '../examples/sentiment_analysis.yaml');
@@ -83,5 +88,28 @@ describe('LLMProgram', () => {
       text: 'I don\'t like <this> & "that"',
     });
     expect(rendered).toContain('I don\'t like <this> & "that"');
+  });
+
+  it('does not create a Redis client when enable_cache is false and logs progress to stderr', async () => {
+    mockCreate.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify({ sentiment: 'positive', score: 0.95 }) } }],
+    });
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      const program = new LLMProgram(SENTIMENT_YAML, {
+        api_key: 'test-key',
+        enable_cache: false,
+      });
+      const result = await program.call(SENTIMENT_INPUTS);
+      expect(result).toMatchObject({ sentiment: 'positive', score: 0.95 });
+      expect(createClient).not.toHaveBeenCalled();
+      expect(logSpy).not.toHaveBeenCalled();
+      expect(errSpy).toHaveBeenCalled();
+    } finally {
+      logSpy.mockRestore();
+      errSpy.mockRestore();
+    }
   });
 });
