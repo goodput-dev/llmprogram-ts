@@ -2,7 +2,7 @@
 
 `llmprogram` is a TypeScript package that provides a structured and powerful way to create and run programs that use Large Language Models (LLMs). It uses a YAML-based configuration to define the behavior of your LLM programs, making them easy to create, manage, and share.
 
-This is the TypeScript equivalent of the [Python llmprogram library](https://github.com/dipankar/llmprogram).
+This is the TypeScript equivalent of the [Python llmprogram library](https://github.com/goodput-dev/llmprogram).
 
 ## Features
 
