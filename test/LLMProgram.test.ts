@@ -1,8 +1,75 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { OpenAI } from 'openai';
 import { LLMProgram, LLMProgramError, ValidationError } from '../src/LLMProgram';
 
+jest.mock('openai', () => ({
+  OpenAI: jest.fn(),
+}));
+
+const SENTIMENT_YAML = path.resolve(__dirname, '../examples/sentiment_analysis.yaml');
+const SENTIMENT_INPUTS = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, '../examples/sentiment_inputs.json'), 'utf8')
+);
+
 describe('LLMProgram', () => {
-  it('should create an instance', () => {
-    // This is a simple test to verify the class can be imported
-    expect(true).toBe(true);
+  const mockCreate = jest.fn();
+
+  beforeEach(() => {
+    mockCreate.mockReset();
+    (OpenAI as unknown as jest.Mock).mockImplementation(() => ({
+      chat: {
+        completions: {
+          create: mockCreate,
+        },
+      },
+    }));
+  });
+
+  it('throws ENOENT when YAML file does not exist', () => {
+    expect(
+      () => new LLMProgram(path.resolve(__dirname, '../examples/does-not-exist.yaml'), { api_key: 'test', enable_cache: false })
+    ).toThrow(/ENOENT/);
+  });
+
+  it('loads sentiment_analysis.yaml and runs call() with a mocked OpenAI client', async () => {
+    mockCreate.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify({ sentiment: 'positive', score: 0.95 }) } }],
+    });
+
+    const program = new LLMProgram(SENTIMENT_YAML, {
+      api_key: 'test-key',
+      enable_cache: false,
+    });
+
+    const result = await program.call(SENTIMENT_INPUTS);
+    expect(result).toMatchObject({ sentiment: 'positive', score: 0.95 });
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    const callArgs = mockCreate.mock.calls[0][0];
+    expect(callArgs.model).toBe('gpt-4.1-mini');
+    expect(callArgs.messages[1].content).toContain('I love this product!');
+  });
+
+  it('rejects with LLMProgramError when input fails input_schema', async () => {
+    const program = new LLMProgram(SENTIMENT_YAML, {
+      api_key: 'test-key',
+      enable_cache: false,
+    });
+
+    await expect(program.call({} as any)).rejects.toThrow(/Input validation failed/);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('rejects with LLMProgramError when mocked OpenAI response fails output_schema', async () => {
+    mockCreate.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify({ sentiment: 'invalid_label', score: 2 }) } }],
+    });
+
+    const program = new LLMProgram(SENTIMENT_YAML, {
+      api_key: 'test-key',
+      enable_cache: false,
+    });
+
+    await expect(program.call(SENTIMENT_INPUTS)).rejects.toThrow(/Output validation failed/);
   });
 });
