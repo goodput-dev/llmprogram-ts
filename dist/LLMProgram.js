@@ -197,7 +197,7 @@ class LLMProgram {
                 const cachedEntry = this.local_cache.get(cacheKey);
                 if (cachedEntry && Date.now() - cachedEntry.timestamp <= this.local_cache_ttl * 1000) {
                     this.metrics.cache_hits++;
-                    console.log(`Local cache hit for program ${this.program_path}`);
+                    console.error(`Local cache hit for program ${this.program_path}`);
                     // Log the cached execution
                     const executionTime = (Date.now() - startTime) / 1000;
                     const logId = await this.logger.logExecution(input, cachedEntry.value, userPrompt, JSON.stringify(cachedEntry.value), this.version, { cache_hit: true, cache_source: 'local' }, executionTime);
@@ -209,7 +209,7 @@ class LLMProgram {
                 const cachedResponse = await this.cache_manager.get(cacheKey);
                 if (cachedResponse) {
                     this.metrics.cache_hits++;
-                    console.log(`Redis cache hit for program ${this.program_path}`);
+                    console.error(`Redis cache hit for program ${this.program_path}`);
                     // Update local cache
                     this.local_cache.set(cacheKey, {
                         value: cachedResponse,
@@ -262,7 +262,7 @@ class LLMProgram {
             const logId = await this.logger.logExecution(input, result, userPrompt, JSON.stringify(result), this.version, {}, executionTime);
             // Add log ID to the result
             result.log_id = logId;
-            console.log(`Program ${this.program_path} executed successfully in ${executionTime.toFixed(2)}s`);
+            console.error(`Program ${this.program_path} executed successfully in ${executionTime.toFixed(2)}s`);
             return result;
         }
         catch (error) {
