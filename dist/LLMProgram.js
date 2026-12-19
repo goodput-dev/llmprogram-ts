@@ -120,6 +120,7 @@ class LLMProgram {
         this.local_cache_ttl = 300; // 5 minutes
         // Load config
         this.config = this.loadConfig();
+        this.compiledTemplate = handlebars_1.default.compile(this.config.template, { noEscape: true });
         // Initialize OpenAI client
         this.client = new openai_1.OpenAI({
             apiKey: options.api_key || process.env.OPENAI_API_KEY,
@@ -152,8 +153,7 @@ class LLMProgram {
         return js_yaml_1.default.load(fileContent);
     }
     renderTemplate(context) {
-        const template = handlebars_1.default.compile(this.config.template);
-        return template(context);
+        return this.compiledTemplate(context);
     }
     validateInput(inputData) {
         const ajv = new ajv_1.default();

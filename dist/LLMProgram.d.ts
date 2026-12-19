@@ -79,6 +79,7 @@ export declare class LLMProgram {
     private tools;
     private local_cache;
     private local_cache_ttl;
+    private compiledTemplate;
     constructor(program_path: string, options?: LLMProgramOptions);
     private loadConfig;
     private renderTemplate;
