@@ -177,3 +177,22 @@ llmprogram-web --host 0.0.0.0 --port 8080
 *   `GET /analytics/llm-calls` - Get LLM call statistics
 *   `GET /analytics/program-usage` - Get program usage statistics
 *   `GET /analytics/token-usage` - Get token usage statistics
+
+## Releasing
+
+Releases are published automatically to npm with provenance via [`.github/workflows/release.yml`](.github/workflows/release.yml) using npm Trusted Publishing (OIDC).
+
+### One-time npm trusted publisher setup
+
+1. In npmjs.com, open `llmprogram` → **Settings** → **Trusted Publisher**.
+2. Add a GitHub Actions publisher for `goodput-dev/llmprogram-ts`, workflow `release.yml`.
+
+### Cutting a release
+
+1. Bump `version` in `package.json` (and `package-lock.json` if present) and merge to `main`.
+2. Tag and push `vX.Y.Z` matching `package.json`'s `version`:
+   ```bash
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+   The workflow verifies that the tag matches `package.json`, runs `npm ci`, `npm test`, and `npm run build`, and publishes with `npm publish --provenance --access public`.
