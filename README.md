@@ -185,7 +185,7 @@ Releases are published automatically to npm with provenance via [`.github/workfl
 ### One-time npm trusted publisher setup
 
 1. In npmjs.com, open `llmprogram` → **Settings** → **Trusted Publisher**.
-2. Add a GitHub Actions publisher for `goodput-dev/llmprogram-ts`, workflow `release.yml`.
+2. Add a GitHub Actions publisher for `goodput-dev/llmprogram-ts`, workflow `release.yml`, and environment `npm-publish`.
 
 ### Cutting a release
 
