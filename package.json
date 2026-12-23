@@ -62,7 +62,7 @@
     "url": "https://github.com/goodput-dev/llmprogram-ts/issues"
   },
   "dependencies": {
-    "openai": "^4.0.0",
+    "openai": "^7.79.0",
     "js-yaml": "^4.1.0",
     "ajv": "^8.12.0",
     "handlebars": "^4.7.7",
