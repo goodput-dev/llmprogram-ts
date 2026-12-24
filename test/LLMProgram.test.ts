@@ -55,6 +55,20 @@ describe('LLMProgram', () => {
     expect(callArgs.messages[1].content).toContain('I love this product!');
   });
 
+  it.each([
+    { choices: [], message: 'model returned no choices' },
+    { choices: [{ message: { content: null } }], message: 'model returned empty content' },
+    { choices: [{ message: { content: '   ' } }], message: 'model returned empty content' },
+    { choices: [{ message: { content: 'not json' } }], message: 'model response is not valid JSON: not json' },
+  ])('reports $message', async ({ choices, message }) => {
+    mockCreate.mockResolvedValueOnce({ choices });
+    const program = new LLMProgram(SENTIMENT_YAML, { api_key: 'test-key', enable_cache: false });
+
+    const call = program.call(SENTIMENT_INPUTS);
+    await expect(call).rejects.toBeInstanceOf(LLMProgramError);
+    await expect(call).rejects.toThrow(message);
+  });
+
   it('rejects with LLMProgramError when input fails input_schema', async () => {
     const program = new LLMProgram(SENTIMENT_YAML, {
       api_key: 'test-key',

@@ -366,7 +366,23 @@ export class LLMProgram {
       });
       
       // Parse and validate response
-      const result = JSON.parse(response.choices[0].message.content || '{}');
+      const choice = response.choices?.[0];
+      if (!choice) {
+        throw new LLMProgramError(`${this.program_path}: model returned no choices`);
+      }
+      const content = choice.message?.content;
+      if (!content?.trim()) {
+        throw new LLMProgramError(`${this.program_path}: model returned empty content`);
+      }
+
+      let result;
+      try {
+        result = JSON.parse(content);
+      } catch {
+        throw new LLMProgramError(
+          `${this.program_path}: model response is not valid JSON: ${content.slice(0, 200)}`
+        );
+      }
       this.validateOutput(result);
       
       // Update metrics
