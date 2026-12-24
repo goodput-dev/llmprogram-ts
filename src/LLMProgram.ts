@@ -66,9 +66,13 @@ export class LLMProgramError extends Error {
 }
 
 export class ValidationError extends LLMProgramError {
-  constructor(message: string) {
+  /** Which schema failed: the caller's input or the model's output. */
+  readonly kind?: 'input' | 'output';
+
+  constructor(message: string, kind?: 'input' | 'output') {
     super(message);
     this.name = 'ValidationError';
+    this.kind = kind;
   }
 }
 
@@ -240,7 +244,7 @@ export class LLMProgram {
     const validate = ajv.compile(this.config.input_schema);
     
     if (!validate(inputData)) {
-      throw new ValidationError(`Input validation failed: ${JSON.stringify(validate.errors)}`);
+      throw new ValidationError(`Input validation failed: ${JSON.stringify(validate.errors)}`, 'input');
     }
   }
 
@@ -249,7 +253,7 @@ export class LLMProgram {
     const validate = ajv.compile(this.config.output_schema);
     
     if (!validate(outputData)) {
-      throw new ValidationError(`Output validation failed: ${JSON.stringify(validate.errors)}`);
+      throw new ValidationError(`Output validation failed: ${JSON.stringify(validate.errors)}`, 'output');
     }
   }
 
@@ -411,9 +415,10 @@ export class LLMProgram {
       return result;
       
     } catch (error: any) {
-      if (error instanceof Error) {
-        const Failure = error instanceof ValidationError ? ValidationError : LLMProgramError;
-        throw new Failure(`LLM program execution failed: ${error.message}`);
+      if (error instanceof ValidationError) {
+        throw new ValidationError(`LLM program execution failed: ${error.message}`, error.kind);
+      } else if (error instanceof Error) {
+        throw new LLMProgramError(`LLM program execution failed: ${error.message}`);
       } else {
         throw new LLMProgramError(`LLM program execution failed: ${String(error)}`);
       }
