@@ -112,7 +112,7 @@ function createApp(programsDirectory: string = 'examples'): express.Application 
     }
     
     const program = programs.get(programName)!;
-    const inputs = programRequest.inputs || {};
+    const { inputs = {} } = programRequest ?? {};
     
     try {
       const result = await program.call(inputs);

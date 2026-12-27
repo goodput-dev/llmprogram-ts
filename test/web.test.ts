@@ -69,6 +69,14 @@ describe('POST /programs/:programName/run', () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
+  it.each([false, 0, '', null])('validates %p without replacing it with an empty object', async (inputs) => {
+    const res = await run({ inputs });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toContain('"keyword":"type"');
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
   it('returns 500 when the model output fails output_schema', async () => {
     mockCreate.mockResolvedValueOnce({
       choices: [{ message: { content: JSON.stringify({ sentiment: 'invalid_label', score: 2 }) } }],
