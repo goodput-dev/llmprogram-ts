@@ -112,4 +112,60 @@ describe('LLMProgram', () => {
       errSpy.mockRestore();
     }
   });
+
+  describe('caching', () => {
+    const sentiment = { sentiment: 'positive', score: 0.95 };
+    function mockRedis(cached: string | null) {
+      const redis = {
+        connect: jest.fn(),
+        get: jest.fn().mockResolvedValue(cached),
+        set: jest.fn(),
+        quit: jest.fn(),
+      };
+      (createClient as jest.Mock).mockReturnValue(redis);
+      return redis;
+    }
+
+    afterEach(() => {
+      (createClient as jest.Mock).mockReset();
+    });
+
+    it('writes a miss with the configured TTL and serves the next call locally', async () => {
+      const redis = mockRedis(null);
+      mockCreate.mockResolvedValueOnce({
+        choices: [{ message: { content: JSON.stringify(sentiment) } }],
+      });
+      const program = new LLMProgram(SENTIMENT_YAML, { api_key: 'test-key', cache_ttl: 60 });
+
+      const first = await program.call(SENTIMENT_INPUTS);
+      const second = await program.call(SENTIMENT_INPUTS);
+      await program.close();
+
+      // Each execution gets its own log_id, including cache hits.
+      expect(first).toMatchObject(sentiment);
+      expect(second).toMatchObject(sentiment);
+      expect(program.getMetrics().cache_hits).toBe(1);
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+      expect(redis.connect).toHaveBeenCalledTimes(1);
+      expect(redis.get).toHaveBeenCalledTimes(1);
+      expect(redis.set).toHaveBeenCalledTimes(1);
+      expect(redis.set).toHaveBeenCalledWith(
+        redis.get.mock.calls[0][0], JSON.stringify(sentiment), { EX: 60 }
+      );
+      expect(redis.quit).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses a Redis hit without calling the model or writing the entry back', async () => {
+      const redis = mockRedis(JSON.stringify(sentiment));
+      const program = new LLMProgram(SENTIMENT_YAML, { api_key: 'test-key' });
+
+      const result = await program.call(SENTIMENT_INPUTS);
+      await program.close();
+
+      expect(result).toMatchObject(sentiment);
+      expect(program.getMetrics().cache_hits).toBe(1);
+      expect(mockCreate).not.toHaveBeenCalled();
+      expect(redis.set).not.toHaveBeenCalled();
+    });
+  });
 });
