@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `npm audit --omit=dev --audit-level=high` passes again: removed the unused `duckdb` dependency (it pulled in `node-gyp`, `cacache`, `make-fetch-happen` and vulnerable `tar`), and upgraded `zod` to 4.6.7 and `openai` to v6, the first `openai` major that accepts zod 4. The public API is unchanged.
 - Handlebars templates no longer HTML-escape values in prompts (#9).
 
 ## [0.1.0] - 2025-08-26
