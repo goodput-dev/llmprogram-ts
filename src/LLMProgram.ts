@@ -110,6 +110,15 @@ export class SQLiteLogger {
   }
 }
 
+export interface CacheKeySettings {
+  system_prompt: string;
+  model_name: string;
+  temperature: number;
+  max_tokens: number;
+  response_format: string;
+  version: string;
+}
+
 export class RedisCacheManager {
   private redis: RedisClientType | null = null;
   private initialized: boolean = false;
@@ -131,10 +140,11 @@ export class RedisCacheManager {
     }
   }
 
-  generateCacheKey(prompt: string, params: any): string {
+  generateCacheKey(prompt: string, params: any, settings?: CacheKeySettings): string {
     const cacheData = {
       prompt,
-      params
+      params,
+      settings: settings ?? null
     };
     return `llm_cache:${createHash('md5')
       .update(JSON.stringify(cacheData))
@@ -266,6 +276,17 @@ export class LLMProgram {
     return structuredClone(this.config.input_schema);
   }
 
+  private cacheKeySettings(): CacheKeySettings {
+    return {
+      system_prompt: this.config.system_prompt,
+      model_name: this.config.model.name,
+      temperature: this.config.model.temperature,
+      max_tokens: this.config.model.max_tokens,
+      response_format: this.config.model.response_format,
+      version: this.version,
+    };
+  }
+
   private cleanLocalCache(): void {
     const now = Date.now();
     for (const [key, entry] of this.local_cache.entries()) {
@@ -298,7 +319,7 @@ export class LLMProgram {
       const userPrompt = this.renderTemplate(input);
       
       // Check local cache first
-      const cacheKey = this.cache_manager?.generateCacheKey(userPrompt, input);
+      const cacheKey = this.cache_manager?.generateCacheKey(userPrompt, input, this.cacheKeySettings());
       if (cacheKey) {
         const cachedEntry = this.local_cache.get(cacheKey);
         if (cachedEntry && Date.now() - cachedEntry.timestamp <= this.local_cache_ttl * 1000) {
