@@ -297,8 +297,19 @@ export class LLMProgram {
       // Render template
       const userPrompt = this.renderTemplate(input);
       
-      // Check local cache first
-      const cacheKey = this.cache_manager?.generateCacheKey(userPrompt, input);
+      // Keep cache identity in sync with the options passed to the model.
+      const modelOptions = {
+        model: this.config.model.name,
+        temperature: this.config.model.temperature,
+        max_tokens: this.config.model.max_tokens,
+        response_format: { type: this.config.model.response_format as any }
+      };
+      const cacheKey = this.cache_manager?.generateCacheKey(userPrompt, {
+        input,
+        system_prompt: this.config.system_prompt,
+        version: this.version,
+        ...modelOptions
+      });
       if (cacheKey) {
         const cachedEntry = this.local_cache.get(cacheKey);
         if (cachedEntry && Date.now() - cachedEntry.timestamp <= this.local_cache_ttl * 1000) {
@@ -358,11 +369,8 @@ export class LLMProgram {
       
       // Make API call
       const response = await this.client.chat.completions.create({
-        model: this.config.model.name,
-        messages: messages as any,
-        temperature: this.config.model.temperature,
-        max_tokens: this.config.model.max_tokens,
-        response_format: { type: this.config.model.response_format as any }
+        ...modelOptions,
+        messages: messages as any
       });
       
       // Parse and validate response
