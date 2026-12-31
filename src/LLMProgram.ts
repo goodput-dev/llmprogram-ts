@@ -48,6 +48,8 @@ export interface LLMResponse {
   log_id?: string;
 }
 
+const DEFAULT_MAX_WORKERS = 4;
+
 export interface Metrics {
   total_calls: number;
   cache_hits: number;
@@ -183,6 +185,7 @@ export class LLMProgram {
   private local_cache: Map<string, { value: any; timestamp: number }> = new Map();
   private local_cache_ttl: number = 300; // 5 minutes
   private compiledTemplate: (context: object) => string;
+  private readonly maxWorkers: number;
 
   constructor(
     private program_path: string,
@@ -191,6 +194,8 @@ export class LLMProgram {
     // Load config
     this.config = this.loadConfig();
     this.compiledTemplate = compilePrompt(this.config.template, this.config.template_engine);
+    const { max_workers = DEFAULT_MAX_WORKERS } = options;
+    this.maxWorkers = Number.isInteger(max_workers) && max_workers > 0 ? max_workers : DEFAULT_MAX_WORKERS;
     
     // Initialize OpenAI client
     this.client = new OpenAI({
@@ -278,10 +283,23 @@ export class LLMProgram {
     // Clean local cache before processing
     this.cleanLocalCache();
 
-    // Process inputs in parallel
-    const results = await Promise.all(
-      inputs.map(input => this.call(input))
-    );
+    const results = new Array<any>(inputs.length);
+    let next = 0;
+    let failed = false;
+    const worker = async () => {
+      while (!failed) {
+        const index = next++;
+        if (index >= inputs.length) return;
+        try {
+          results[index] = await this.call(inputs[index]);
+        } catch (error) {
+          failed = true;
+          throw error;
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: Math.min(this.maxWorkers, inputs.length) }, worker));
     
     return results;
   }
