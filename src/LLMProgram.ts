@@ -7,7 +7,6 @@ import Ajv, { JSONSchemaType } from 'ajv';
 import { createHash } from 'crypto';
 import { RedisClientType, createClient } from 'redis';
 import { Database } from 'better-sqlite3';
-import duckdb from 'duckdb';
 import express from 'express';
 
 // Define types for our configuration
