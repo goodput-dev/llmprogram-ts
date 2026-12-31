@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Cached results are no longer reused after a program's model or system prompt changes (#32).
 - Handlebars templates no longer HTML-escape values in prompts (#9).
 
 ## [0.1.0] - 2025-08-26

@@ -1,8 +1,10 @@
 import * as fs from 'fs';
+import { tmpdir } from 'os';
 import * as path from 'path';
+import { dump, load } from 'js-yaml';
 import { OpenAI } from 'openai';
 import { createClient } from 'redis';
-import { LLMProgram, LLMProgramError, ValidationError } from '../src/LLMProgram';
+import { LLMProgram, LLMProgramError, type ProgramConfig, ValidationError } from '../src/LLMProgram';
 
 jest.mock('openai', () => ({
   OpenAI: jest.fn(),
@@ -53,6 +55,51 @@ describe('LLMProgram', () => {
     const callArgs = mockCreate.mock.calls[0][0];
     expect(callArgs.model).toBe('gpt-4.1-mini');
     expect(callArgs.messages[1].content).toContain('I love this product!');
+  });
+
+  it.each([
+    { model: { name: 'another-model' } },
+    { model: { temperature: 0 } },
+    { model: { max_tokens: 250 } },
+    { model: { response_format: 'text' } },
+    { system_prompt: 'Classify this text differently.' },
+    { version: '2.0.0' },
+  ])('does not reuse a cached answer after changing %j', async (change) => {
+    const cache = new Map<string, string>();
+    (createClient as jest.Mock).mockReturnValue({
+      connect: jest.fn(),
+      get: (key: string) => cache.get(key),
+      set: (key: string, value: string) => cache.set(key, value),
+      quit: jest.fn(),
+    });
+    mockCreate
+      .mockResolvedValueOnce({ choices: [{ message: { content: '{"sentiment":"positive","score":1}' } }] })
+      .mockResolvedValueOnce({ choices: [{ message: { content: '{"sentiment":"neutral","score":0}' } }] });
+
+    const dir = fs.mkdtempSync(path.join(tmpdir(), 'llmprogram-cache-'));
+    const file = path.join(dir, 'program.yaml');
+    const config = load(fs.readFileSync(SENTIMENT_YAML, 'utf8')) as ProgramConfig;
+    const run = async () => {
+      const program = new LLMProgram(file, { api_key: 'test-key' });
+      try {
+        return await program.call(SENTIMENT_INPUTS);
+      } finally {
+        await program.close();
+      }
+    };
+
+    try {
+      fs.writeFileSync(file, dump(config));
+      expect((await run()).sentiment).toBe('positive');
+      fs.writeFileSync(file, dump({ ...config, ...change, model: { ...config.model, ...change.model } }));
+      expect((await run()).sentiment).toBe('neutral');
+      expect((await run()).sentiment).toBe('neutral');
+      expect(mockCreate).toHaveBeenCalledTimes(2);
+      expect(cache.size).toBe(2);
+    } finally {
+      (createClient as jest.Mock).mockReset();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('rejects with LLMProgramError when input fails input_schema', async () => {
