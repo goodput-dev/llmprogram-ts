@@ -3,7 +3,7 @@
 import express, { Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { LLMProgram } from './LLMProgram';
+import { LLMProgram, ValidationError } from './LLMProgram';
 
 interface ProgramInfo {
   name: string;
@@ -112,14 +112,17 @@ function createApp(programsDirectory: string = 'examples'): express.Application 
     }
     
     const program = programs.get(programName)!;
-    const inputs = programRequest.inputs || {};
+    const { inputs = {} } = programRequest ?? {};
     
     try {
       const result = await program.call(inputs);
       const response: ProgramResponse = { result };
       res.json(response);
     } catch (error: any) {
-      res.status(500).json({ error: `Error running program: ${error.message}` });
+      // Input that fails the program's input_schema is the client's fault.
+      // Output validation and other failures stay 500.
+      const status = error instanceof ValidationError && error.kind === 'input' ? 400 : 500;
+      res.status(status).json({ error: `Error running program: ${error.message}` });
     }
   });
   
