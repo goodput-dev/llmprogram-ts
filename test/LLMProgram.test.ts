@@ -1,5 +1,7 @@
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
+import yaml from 'js-yaml';
 import { OpenAI } from 'openai';
 import { createClient } from 'redis';
 import { LLMProgram, LLMProgramError, ValidationError } from '../src/LLMProgram';
@@ -35,6 +37,65 @@ describe('LLMProgram', () => {
     expect(
       () => new LLMProgram(path.resolve(__dirname, '../examples/does-not-exist.yaml'), { api_key: 'test', enable_cache: false })
     ).toThrow(/ENOENT/);
+  });
+
+  describe('with an incomplete program file', () => {
+    const complete: Record<string, unknown> = {
+      name: 'sentiment',
+      model: { name: 'gpt-4.1-mini' },
+      system_prompt: 'You analyse sentiment.',
+      input_schema: { type: 'object' },
+      output_schema: { type: 'object' },
+      template: '{{ text }}',
+    };
+    let dir: string;
+
+    beforeEach(() => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llmprogram-'));
+    });
+
+    afterEach(() => {
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    function loadError(content: string): unknown {
+      const file = path.join(dir, 'sentiment.yaml');
+      fs.writeFileSync(file, content);
+      try {
+        new LLMProgram(file, { api_key: 'test', enable_cache: false });
+      } catch (error) {
+        return error;
+      }
+      return undefined;
+    }
+
+    it.each([
+      ['name', 'name'],
+      ['model', 'model.name'],
+      ['system_prompt', 'system_prompt'],
+      ['template', 'template'],
+      ['input_schema', 'input_schema'],
+      ['output_schema', 'output_schema'],
+    ])('names the file and the field when %s is missing', (key, field) => {
+      const { [key]: _removed, ...rest } = complete;
+      const error = loadError(yaml.dump(rest));
+      expect(error).toBeInstanceOf(ValidationError);
+      expect((error as Error).message).toContain(`sentiment.yaml: missing required field "${field}"`);
+    });
+
+    it('names model.name when model has no name', () => {
+      const error = loadError(yaml.dump({ ...complete, model: { temperature: 0 } }));
+      expect((error as Error).message).toContain('missing required field "model.name"');
+    });
+
+    it.each([
+      ['an empty file', ''],
+      ['a list', '- name: sentiment'],
+    ])('rejects %s', (_name, content) => {
+      const error = loadError(content);
+      expect(error).toBeInstanceOf(ValidationError);
+      expect((error as Error).message).toContain('sentiment.yaml: the program must be a YAML mapping');
+    });
   });
 
   it('loads sentiment_analysis.yaml and runs call() with a mocked OpenAI client', async () => {
