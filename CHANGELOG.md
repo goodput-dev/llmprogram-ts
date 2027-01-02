@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Handlebars templates no longer HTML-escape values in prompts (#9).
+- Loading a program reports missing required fields by name (#39).
 
 ## [0.1.0] - 2025-08-26
 

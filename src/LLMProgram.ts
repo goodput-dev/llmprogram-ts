@@ -71,6 +71,15 @@ export class ValidationError extends LLMProgramError {
   }
 }
 
+const REQUIRED_FIELDS = [
+  'name',
+  'model.name',
+  'system_prompt',
+  'template',
+  'input_schema',
+  'output_schema',
+];
+
 export class SQLiteLogger {
   private db: any;
   private initialized: boolean = false;
@@ -227,7 +236,21 @@ export class LLMProgram {
 
   private loadConfig(): ProgramConfig {
     const fileContent = fs.readFileSync(this.program_path, 'utf8');
-    return yaml.load(fileContent) as ProgramConfig;
+    const config = yaml.load(fileContent);
+    this.checkRequiredFields(config);
+    return config;
+  }
+
+  private checkRequiredFields(config: any): asserts config is ProgramConfig {
+    if (config === null || typeof config !== 'object' || Array.isArray(config)) {
+      throw new ValidationError(`${this.program_path}: the program must be a YAML mapping`);
+    }
+    for (const field of REQUIRED_FIELDS) {
+      const value = field.split('.').reduce((parent, key) => parent?.[key], config);
+      if (value === undefined || value === null) {
+        throw new ValidationError(`${this.program_path}: missing required field "${field}"`);
+      }
+    }
   }
 
   private renderTemplate(context: any): string {
